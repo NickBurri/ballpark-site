@@ -108,3 +108,49 @@ tabs.forEach((tab, index) => {
   });
 });
 document.querySelector(".tabs").hidden = false;
+
+// A visit lives only in this document. Keep attribution fixed if the user
+// switches language, returns from the App Store or taps the other badge.
+function measureStoreVisits() {
+  const campaign = new URL(destination).searchParams.get("ct") || "";
+  const device = /iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    ? "tablet" : /Mobile|iPhone|iPod/i.test(navigator.userAgent) ? "mobile" : "desktop";
+  let visit;
+  let clicked = false;
+
+  function report(event) {
+    try {
+      const body = new Blob([JSON.stringify({ ...visit, event })], { type: "application/json" });
+      if (navigator.sendBeacon?.("/api/metrics", body)) return;
+      fetch("/api/metrics", { method: "POST", body, keepalive: true }).catch(() => {});
+    } catch {
+      // Analytics is optional. Never intercept navigation or retry a queued event.
+    }
+  }
+
+  function start() {
+    if (visit || document.visibilityState !== "visible" || document.prerendering) return;
+    visit = { campaign, device, language: language.value, day: new Date().toISOString().slice(0, 10) };
+    report("visit");
+  }
+  function onClick(event) {
+    if (clicked || !event.isTrusted || event.defaultPrevented) return;
+    if (event.type === "auxclick" && event.button !== 1) return;
+    start();
+    if (!visit) return;
+    clicked = true;
+    report(event.currentTarget.dataset.store);
+  }
+  for (const link of document.querySelectorAll("[data-store]")) {
+    link.addEventListener("click", onClick);
+    link.addEventListener("auxclick", onClick);
+  }
+  document.addEventListener("visibilitychange", start);
+  document.addEventListener("prerenderingchange", start);
+  start();
+}
+
+if (["ballpark-macrotracker.pages.dev", "localhost", "127.0.0.1"].includes(location.hostname)) {
+  measureStoreVisits();
+}

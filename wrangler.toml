@@ -1,0 +1,9 @@
+name = "ballpark-macrotracker"
+pages_build_output_dir = "landing"
+compatibility_date = "2026-12-20"
+
+# Preview deployments never read or write production traffic.
+[[env.production.d1_databases]]
+binding = "METRICS"
+database_name = "ballpark-site-metrics"
+database_id = "55907b0e-ee9f-4a0b-8e0e-168b6383304f"
